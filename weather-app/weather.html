@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weather</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root{--top:#5b8def;--bottom:#a9c8ff;--ink:#fff;--glass:rgba(255,255,255,.16);--line:rgba(255,255,255,.28)}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font-family:'Outfit',system-ui,sans-serif;color:var(--ink);background:linear-gradient(180deg,var(--top),var(--bottom)) fixed;transition:background .6s}
+body[data-sky=night]{--top:#0f1b3d;--bottom:#3a4a82}
+body[data-sky=clear]{--top:#2f7de1;--bottom:#8ec5ff}
+body[data-sky=cloud]{--top:#6b7a90;--bottom:#b4bfcc}
+body[data-sky=rain]{--top:#37465c;--bottom:#76889f}
+body[data-sky=snow]{--top:#8fa6c4;--bottom:#dfe9f5}
+body[data-sky=storm]{--top:#2a2f45;--bottom:#59607d}
+main{max-width:560px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 20px 40px}
+form{display:flex;gap:8px;position:relative}
+input,button{font:inherit;color:inherit}
+input{flex:1;min-width:0;padding:12px 16px;border-radius:999px;border:1px solid var(--line);background:var(--glass);outline:none}
+input::placeholder{color:rgba(255,255,255,.75)}
+input:focus-visible,button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+button{cursor:pointer;border:1px solid var(--line);background:var(--glass);border-radius:999px;padding:12px 16px}
+button:hover{background:rgba(255,255,255,.26)}
+#sugg{position:absolute;top:54px;left:0;right:0;z-index:5;background:#1d2a44;border-radius:16px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+#sugg button{display:block;width:100%;text-align:left;border:0;border-radius:0;background:none;padding:12px 18px}
+#sugg button:hover{background:rgba(255,255,255,.12)}
+.hero{text-align:center;padding:44px 0 28px}
+.place{font-size:1.25rem;font-weight:400;margin:0}
+.temp{font-size:7.5rem;font-weight:300;line-height:1;margin:8px 0 0;letter-spacing:-.04em}
+.cond{font-size:1.3rem;margin:4px 0 0}
+.hl{opacity:.85;margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:var(--glass);border-radius:16px;padding:14px;text-align:center}
+.stat b{display:block;font-size:1.25rem;font-weight:600}
+.stat span{font-size:.85rem;opacity:.85}
+h2{font-size:1rem;font-weight:600;margin:28px 0 10px}
+.days{background:var(--glass);border-radius:16px;padding:4px 16px}
+.day{display:grid;grid-template-columns:70px 36px 1fr auto;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.day:last-child{border:0}
+.rain{font-size:.85rem;opacity:.85}
+.range{text-align:right;font-variant-numeric:tabular-nums}
+.range i{opacity:.7;font-style:normal}
+.msg{text-align:center;padding:60px 0;opacity:.9}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:24px;font-size:.8rem;opacity:.85}
+.foot button{padding:6px 14px}
+</style>
+</head>
+<body data-sky="clear">
+<main>
+  <form id="f" autocomplete="off">
+    <input id="q" type="search" placeholder="Search for a city" aria-label="Search for a city">
+    <button type="button" id="loc" title="Use my location" aria-label="Use my location">📍</button>
+    <div id="sugg" hidden></div>
+  </form>
+  <div id="out"><p class="msg">Loading…</p></div>
+  <div class="foot">
+    <span>Data: Open-Meteo</span>
+    <button id="unit" type="button">Switch to °F</button>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const WMO = {0:['Clear sky','☀️'],1:['Mostly clear','🌤️'],2:['Partly cloudy','⛅'],3:['Overcast','☁️'],45:['Fog','🌫️'],48:['Rime fog','🌫️'],
+51:['Light drizzle','🌦️'],53:['Drizzle','🌦️'],55:['Heavy drizzle','🌧️'],61:['Light rain','🌦️'],63:['Rain','🌧️'],65:['Heavy rain','🌧️'],
+66:['Freezing rain','🌧️'],67:['Freezing rain','🌧️'],71:['Light snow','🌨️'],73:['Snow','❄️'],75:['Heavy snow','❄️'],77:['Snow grains','❄️'],
+80:['Rain showers','🌦️'],81:['Rain showers','🌧️'],82:['Violent showers','⛈️'],85:['Snow showers','🌨️'],86:['Snow showers','🌨️'],
+95:['Thunderstorm','⛈️'],96:['Thunderstorm, hail','⛈️'],99:['Thunderstorm, hail','⛈️']};
+const info = c => WMO[c] || ['Unknown','❔'];
+const skyFor = (c, day) => {
+  if (c >= 95) return 'storm';
+  if ((c >= 71 && c <= 77) || c === 85 || c === 86) return 'snow';
+  if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return 'rain';
+  if (!day) return 'night';
+  return c <= 1 ? 'clear' : 'cloud';
+};
+
+let place = null, imperial = false;
+try {
+  place = JSON.parse(localStorage.getItem('wx-place'));
+  imperial = localStorage.getItem('wx-imperial') === '1';
+} catch (e) {}
+if (!place) place = {name: 'Kochi', admin: 'Kerala, India', lat: 9.9312, lon: 76.2673};
+
+async function getJSON(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('Request failed (' + r.status + ')');
+  return r.json();
+}
+
+async function load() {
+  $('unit').textContent = imperial ? 'Switch to °C' : 'Switch to °F';
+  $('out').innerHTML = '<p class="msg">Loading…</p>';
+  const u = new URLSearchParams({
+    latitude: place.lat, longitude: place.lon, timezone: 'auto',
+    current: 'temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day',
+    daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+    temperature_unit: imperial ? 'fahrenheit' : 'celsius',
+    wind_speed_unit: imperial ? 'mph' : 'kmh'
+  });
+  try {
+    const d = await getJSON('https://api.open-meteo.com/v1/forecast?' + u);
+    render(d);
+  } catch (e) {
+    $('out').innerHTML = '<p class="msg">Couldn’t load the forecast. Check your connection and try again.</p>';
+  }
+}
+
+function render(d) {
+  const c = d.current, [label] = info(c.weather_code);
+  document.body.dataset.sky = skyFor(c.weather_code, c.is_day);
+  const t = n => Math.round(n) + '°';
+  const days = d.daily.time.map((iso, i) => {
+    const name = i === 0 ? 'Today' : new Date(iso + 'T12:00').toLocaleDateString(undefined, {weekday: 'short'});
+    return `<div class="day"><span>${name}</span><span aria-hidden="true">${info(d.daily.weather_code[i])[1]}</span>
+      <span class="rain">${d.daily.precipitation_probability_max[i] ?? 0}% rain</span>
+      <span class="range">${t(d.daily.temperature_2m_max[i])} <i>${t(d.daily.temperature_2m_min[i])}</i></span></div>`;
+  }).join('');
+  $('out').innerHTML = `
+    <section class="hero">
+      <h1 class="place">${esc(place.name)}</h1>
+      <div class="temp">${t(c.temperature_2m)}</div>
+      <p class="cond">${info(c.weather_code)[1]} ${label}</p>
+      <p class="hl">High ${t(d.daily.temperature_2m_max[0])} · Low ${t(d.daily.temperature_2m_min[0])}</p>
+    </section>
+    <section class="stats">
+      <div class="stat"><b>${t(c.apparent_temperature)}</b><span>Feels like</span></div>
+      <div class="stat"><b>${c.relative_humidity_2m}%</b><span>Humidity</span></div>
+      <div class="stat"><b>${Math.round(c.wind_speed_10m)} ${imperial ? 'mph' : 'km/h'}</b><span>Wind</span></div>
+    </section>
+    <h2>7-day forecast</h2>
+    <section class="days">${days}</section>`;
+}
+
+const esc = s => String(s).replace(/[&<>"]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+
+function choose(p) {
+  place = p;
+  try { localStorage.setItem('wx-place', JSON.stringify(p)); } catch (e) {}
+  $('sugg').hidden = true;
+  $('q').value = '';
+  load();
+}
+
+$('f').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = $('q').value.trim();
+  if (!q) return;
+  try {
+    const g = await getJSON('https://geocoding-api.open-meteo.com/v1/search?count=5&name=' + encodeURIComponent(q));
+    const list = g.results || [];
+    if (!list.length) { $('sugg').innerHTML = '<button type="button" disabled>No matches. Try another spelling.</button>'; $('sugg').hidden = false; return; }
+    $('sugg').innerHTML = '';
+    list.forEach(r => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      const admin = [r.admin1, r.country].filter(Boolean).join(', ');
+      b.textContent = r.name + (admin ? ' — ' + admin : '');
+      b.onclick = () => choose({name: r.name, admin, lat: r.latitude, lon: r.longitude});
+      $('sugg').appendChild(b);
+    });
+    $('sugg').hidden = false;
+  } catch (err) {
+    $('sugg').innerHTML = '<button type="button" disabled>Search failed. Check your connection.</button>';
+    $('sugg').hidden = false;
+  }
+});
+
+document.addEventListener('click', e => { if (!$('f').contains(e.target)) $('sugg').hidden = true; });
+
+$('loc').onclick = () => {
+  if (!navigator.geolocation) return alert('Location isn’t supported in this browser.');
+  navigator.geolocation.getCurrentPosition(
+    p => choose({name: 'My location', lat: p.coords.latitude, lon: p.coords.longitude}),
+    () => alert('Couldn’t get your location. Allow location access or search for a city.')
+  );
+};
+
+$('unit').onclick = () => {
+  imperial = !imperial;
+  try { localStorage.setItem('wx-imperial', imperial ? '1' : '0'); } catch (e) {}
+  load();
+};
+
+load();
+</script>
+</body>
+</html>

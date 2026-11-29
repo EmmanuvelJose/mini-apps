@@ -1,0 +1,34 @@
+ANJALI MENON
+Software Engineer
+anjali.menon@example.com | +91 98765 43210 | Kochi, Kerala
+linkedin.com/in/anjali-menon | github.com/anjalimenon
+
+SUMMARY
+Backend-focused software engineer with 7+ years of experience building APIs and data pipelines.
+
+EXPERIENCE
+Software Engineer - Infosys, Kochi
+Jun 2021 - Present
+- Built REST APIs with Python, Flask and PostgreSQL serving 2M requests a day.
+- Deployed services on AWS using Docker and Kubernetes with Jenkins CI/CD.
+
+Junior Developer - Tata Consultancy Services, Bengaluru
+Jul 2019 - May 2021
+- Developed dashboards in React and JavaScript; wrote SQL reports in MySQL.
+- Worked in an Agile team using Git and Jira.
+
+EDUCATION
+B.Tech in Computer Science - Cochin University of Science and Technology
+2015 - 2019, CGPA: 8.4
+
+Higher Secondary - Government Model School, Kochi
+2013 - 2015
+
+SKILLS
+Python, Java, SQL, Flask, Django, Machine Learning, NLP, pandas, scikit-learn, Docker, Go
+
+PROJECTS
+Resume Screening Tool - spaCy and scikit-learn pipeline to rank candidates (2023).
+
+CERTIFICATIONS
+AWS Certified Cloud Practitioner (2022)
